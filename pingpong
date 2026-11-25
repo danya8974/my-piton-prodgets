@@ -1,0 +1,249 @@
+import pygame
+import sys
+import random
+
+# Инициализация Pygame
+pygame.init()
+
+# Константы
+WIDTH, HEIGHT = 800, 600
+FPS = 60
+WHITE = (255, 255, 255)
+BLACK = (20, 20, 25)
+NEON_BLUE = (0, 200, 255)
+NEON_RED = (255, 50, 100)
+
+# Шрифты
+FONT_MENU = pygame.font.SysFont("arial", 50, bold=True)
+FONT_BTN = pygame.font.SysFont("arial", 30, bold=True)
+FONT_SCORE = pygame.font.SysFont("arial", 60, bold=True)
+FONT_SMALL = pygame.font.SysFont("arial", 20)
+
+# ==========================================
+# КЛАСС КНОПКИ ДЛЯ МЕНЮ
+# ==========================================
+class Button:
+    def __init__(self, x, y, w, h, text, color, action):
+        self.rect = pygame.Rect(x, y, w, h)
+        self.text = text
+        self.base_color = color
+        self.action = action
+
+    def draw(self, surface):
+        mouse_pos = pygame.mouse.get_pos()
+        color = (min(self.base_color[0]+40, 255), min(self.base_color[1]+40, 255), min(self.base_color[2]+40, 255)) if self.rect.collidepoint(mouse_pos) else self.base_color
+        
+        pygame.draw.rect(surface, color, self.rect, border_radius=10)
+        pygame.draw.rect(surface, WHITE, self.rect, 2, border_radius=10)
+        
+        text_surf = FONT_BTN.render(self.text, True, WHITE)
+        text_rect = text_surf.get_rect(center=self.rect.center)
+        surface.blit(text_surf, text_rect)
+
+    def check_click(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if self.rect.collidepoint(event.pos):
+                self.action()
+
+# ==========================================
+# ОКНО ИГРЫ (ПИНГ-ПОНГ)
+# ==========================================
+class PongGame:
+    def __init__(self, difficulty):
+        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+        pygame.display.set_caption(f"Пинг-Понг | Режим: {difficulty.capitalize()}")
+        
+        self.difficulty = difficulty
+        self.clock = pygame.time.Clock()
+        self.running = True
+
+        self.paddle_w, self.paddle_h = 15, 100
+        self.player_y = HEIGHT // 2 - self.paddle_h // 2
+        self.ai_y = HEIGHT // 2 - self.paddle_h // 2
+        self.player_speed = 8
+
+        if self.difficulty == "легкий":
+            self.ai_speed = 4
+            self.ai_error = 80
+            self.ball_base_speed = 5
+        elif self.difficulty == "средний":
+            self.ai_speed = 6
+            self.ai_error = 30
+            self.ball_base_speed = 7
+        else: # сложный
+            self.ai_speed = 9
+            self.ai_error = 0
+            self.ball_base_speed = 9
+
+        self.ball_trail = [] # ИСПРАВЛЕНО: переменная теперь создается ДО вызова reset_ball
+        self.reset_ball()
+        self.player_score = 0
+        self.ai_score = 0
+
+    def reset_ball(self):
+        self.ball_x = WIDTH // 2
+        self.ball_y = HEIGHT // 2
+        self.ball_size = 15
+        direction_x = random.choice([-1, 1])
+        direction_y = random.choice([-1, 1])
+
+        self.ball_speed_x = self.ball_base_speed * direction_x
+        self.ball_speed_y = self.ball_base_speed * direction_y
+        self.ball_trail.clear()
+
+    def handle_events(self):
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                self.running = False
+
+    def update(self):
+        keys = pygame.key.get_pressed()
+        if (keys[pygame.K_UP] or keys[pygame.K_w]) and self.player_y > 0:
+            self.player_y -= self.player_speed
+        if (keys[pygame.K_DOWN] or keys[pygame.K_s]) and self.player_y < HEIGHT - self.paddle_h:
+            self.player_y += self.player_speed
+
+        if self.ball_speed_x > 0:
+            target_y = self.ball_y + random.randint(-self.ai_error, self.ai_error)
+            if self.ai_y + self.paddle_h // 2 < target_y:
+                self.ai_y += self.ai_speed
+            elif self.ai_y + self.paddle_h // 2 > target_y:
+                self.ai_y -= self.ai_speed
+        else:
+            center_y = HEIGHT // 2 - self.paddle_h // 2
+            if self.ai_y < center_y: self.ai_y += self.ai_speed // 2
+            if self.ai_y > center_y: self.ai_y -= self.ai_speed // 2
+
+        self.ai_y = max(0, min(self.ai_y, HEIGHT - self.paddle_h))
+
+        self.ball_x += self.ball_speed_x
+        self.ball_y += self.ball_speed_y
+
+        self.ball_trail.append((self.ball_x, self.ball_y))
+        if len(self.ball_trail) > 12:
+            self.ball_trail.pop(0)
+
+        if self.ball_y <= 0 or self.ball_y >= HEIGHT - self.ball_size:
+            self.ball_speed_y *= -1
+
+        if self.ball_x <= 40 + self.paddle_w and self.ball_x >= 30:
+            if self.player_y < self.ball_y + self.ball_size and self.player_y + self.paddle_h > self.ball_y:
+                self.ball_speed_x *= -1.05
+                self.ball_x = 40 + self.paddle_w
+
+        if self.ball_x + self.ball_size >= WIDTH - 40 - self.paddle_w and self.ball_x <= WIDTH - 30:
+            if self.ai_y < self.ball_y + self.ball_size and self.ai_y + self.paddle_h > self.ball_y:
+                self.ball_speed_x *= -1.05
+                self.ball_x = WIDTH - 40 - self.paddle_w - self.ball_size
+
+        if self.ball_x < 0:
+            self.ai_score += 1
+            self.reset_ball()
+        elif self.ball_x > WIDTH:
+            self.player_score += 1
+            self.reset_ball()
+
+    def draw(self):
+        self.screen.fill(BLACK)
+
+        for y in range(0, HEIGHT, 40):
+            pygame.draw.rect(self.screen, (40, 40, 50), (WIDTH//2 - 2, y, 4, 20))
+
+        score_player = FONT_SCORE.render(str(self.player_score), True, NEON_BLUE)
+        score_ai = FONT_SCORE.render(str(self.ai_score), True, NEON_RED)
+        self.screen.blit(score_player, (WIDTH // 4, 20))
+        self.screen.blit(score_ai, (WIDTH * 3 // 4 - 30, 20))
+
+        pygame.draw.rect(self.screen, NEON_BLUE, (40, self.player_y, self.paddle_w, self.paddle_h), border_radius=5)
+        pygame.draw.rect(self.screen, NEON_RED, (WIDTH - 40 - self.paddle_w, self.ai_y, self.paddle_w, self.paddle_h), border_radius=5)
+
+        for i, pos in enumerate(self.ball_trail):
+            alpha = int(200 * (i / len(self.ball_trail)))
+            size = int(self.ball_size * (i / len(self.ball_trail)))
+            if size > 0:
+                surf = pygame.Surface((size, size), pygame.SRCALPHA)
+                pygame.draw.circle(surf, (255, 255, 255, alpha), (size//2, size//2), size//2)
+                self.screen.blit(surf, (pos[0] - size//2, pos[1] - size//2))
+        pygame.draw.ellipse(self.screen, WHITE, (self.ball_x, self.ball_y, self.ball_size, self.ball_size))
+
+        esc_text = FONT_SMALL.render("ESC — выйти в меню", True, (150, 150, 150))
+        self.screen.blit(esc_text, (WIDTH // 2 - esc_text.get_width() // 2, HEIGHT - 30))
+
+        pygame.display.flip()
+
+    def run(self):
+        while self.running:
+            self.handle_events()
+            self.update()
+            self.draw()
+            self.clock.tick(FPS)
+
+# ==========================================
+# ГЛАВНОЕ МЕНЮ
+# ==========================================
+class MainMenu:
+    def __init__(self):
+        self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+        pygame.display.set_caption("Главное меню")
+        self.clock = pygame.time.Clock()
+        
+        self.running = True
+        self.chosen_difficulty = None
+
+        btn_w, btn_h = 300, 60
+        center_x = WIDTH // 2 - btn_w // 2
+        
+        self.buttons = [
+            Button(center_x, 250, btn_w, btn_h, "Легкий", (40, 150, 70), lambda: self.start("легкий")),
+            Button(center_x, 340, btn_w, btn_h, "Средний", (180, 150, 40), lambda: self.start("средний")),
+            Button(center_x, 430, btn_w, btn_h, "Сложный", (150, 40, 40), lambda: self.start("сложный"))
+        ]
+
+    def start(self, diff):
+        self.chosen_difficulty = diff
+        self.running = False
+
+    def run(self):
+        while self.running:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    pygame.quit()
+                    sys.exit()
+                for btn in self.buttons:
+                    btn.check_click(event)
+
+            self.screen.fill(BLACK)
+            
+            title = FONT_MENU.render("МЕНЮ", True, WHITE)
+            self.screen.blit(title, (WIDTH // 2 - title.get_width() // 2, 100))
+            
+            subtitle = FONT_SMALL.render("Выбери сложность ИИ", True, (200, 200, 200))
+            self.screen.blit(subtitle, (WIDTH // 2 - subtitle.get_width() // 2, 180))
+
+            for btn in self.buttons:
+                btn.draw(self.screen)
+
+            pygame.display.flip()
+            self.clock.tick(FPS)
+            
+        return self.chosen_difficulty
+
+# ==========================================
+# ЦИКЛ ЗАПУСКА
+# ==========================================
+if __name__ == "__main__":
+    while True:
+        menu = MainMenu()
+        difficulty = menu.run()
+        
+        if difficulty:
+            game = PongGame(difficulty)
+            game.run()
+        else:
+            break
+
+    pygame.quit()
+    sys.exit()
