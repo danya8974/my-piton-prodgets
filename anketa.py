@@ -7,8 +7,8 @@ import json
 import requests
 
 # ====== НАСТРОЙКИ ======
-BOT_TOKEN = "9240582756:AAEGtc-_A-Pg_DHavsz55t-oHFyvCUe_TN4"   # получите у @BotFather
-CHAT_ID   = "6625643593"      # узнайте у @userinfobot
+BOT_TOKEN = "токен вашего бота"   # получите у @BotFather
+CHAT_ID   = "ваш chat id"      # узнайте у @userinfobot
 PORT      = 8001
 
 
