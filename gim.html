@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Гимназия · Новый Уренгой</title>
+    <style>
+        /* Сброс стилей */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #0a0e17;
+            color: #ffffff;
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* 3D-холст зафиксирован на заднем плане */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        /* Слой с контентом */
+        .content {
+            position: relative;
+            z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 40px;
+        }
+
+        /* Навигация */
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 30px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            font-size: 0.85rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+        /* Обновленный логотип */
+        .logo { font-weight: 700; font-size: 1.1rem; letter-spacing: 0.2em; }
+        .nav-links a {
+            color: rgba(255,255,255,0.6);
+            text-decoration: none;
+            margin-left: 30px;
+            transition: color 0.3s;
+        }
+        .nav-links a:hover { color: #ffffff; }
+
+        /* Главный экран */
+        .hero {
+            height: 80vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .hero h1 {
+            font-size: clamp(3rem, 8vw, 6rem);
+            font-weight: 300;
+            line-height: 1.1;
+            letter-spacing: -0.03em;
+            margin-bottom: 20px;
+        }
+        .hero h1 span { font-weight: 600; color: #8ab4f8; }
+        .hero p {
+            font-size: 1.1rem;
+            color: rgba(255,255,255,0.5);
+            max-width: 500px;
+            font-weight: 300;
+        }
+
+        /* --- Бегущая строка --- */
+        .marquee-container {
+            width: 100vw;
+            margin-left: calc(-50vw + 50%);
+            overflow: hidden;
+            border-top: 1px solid rgba(255,255,255,0.08);
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            padding: 20px 0;
+            background: rgba(10, 14, 23, 0.5);
+            backdrop-filter: blur(5px);
+            position: relative;
+            z-index: 2;
+        }
+        .marquee-content {
+            display: flex;
+            white-space: nowrap;
+            animation: marquee 25s linear infinite;
+        }
+        .marquee-content span {
+            font-size: 1.2rem;
+            font-weight: 300;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            color: rgba(255,255,255,0.5);
+            padding: 0 30px;
+        }
+        .marquee-content span::after {
+            content: '✦';
+            margin-left: 60px;
+            color: #8ab4f8;
+            font-size: 0.8rem;
+            vertical-align: middle;
+        }
+        @keyframes marquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-50%); }
+        }
+
+        /* Заголовки секций */
+        .section-title {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.2em;
+            color: #8ab4f8;
+            margin-bottom: 40px;
+            font-weight: 600;
+        }
+        .section-title span {
+            display: block;
+            font-size: 2.2rem;
+            font-weight: 300;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+            margin-top: 10px;
+            text-transform: none;
+        }
+
+        /* Общий стиль секций */
+        section.block {
+            padding: 100px 0;
+            border-top: 1px solid rgba(255,255,255,0.08);
+        }
+
+        /* --- Доска почёта (ученики) --- */
+        .honor-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 30px;
+        }
+        .honor-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 4px;
+            padding: 30px;
+            transition: transform 0.4s, border-color 0.4s, background 0.4s;
+        }
+        .honor-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(138,180,248,0.4);
+            background: rgba(138,180,248,0.05);
+        }
+        .honor-card .rank {
+            font-size: 0.7rem;
+            letter-spacing: 0.15em;
+            color: #8ab4f8;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+        }
+        .honor-card h4 {
+            font-size: 1.3rem;
+            font-weight: 400;
+            margin-bottom: 5px;
+        }
+        .honor-card .class {
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.4);
+            margin-bottom: 15px;
+        }
+        .honor-card .achievement {
+            font-size: 0.9rem;
+            color: rgba(255,255,255,0.7);
+            font-weight: 300;
+        }
+
+        /* --- Доска почёта учителей (с 3D-эффектом) --- */
+        .teachers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 30px;
+            perspective: 1000px; /* Для 3D-эффекта */
+        }
+        .teacher-card {
+            display: flex;
+            gap: 20px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 4px;
+            padding: 25px;
+            transition: border-color 0.4s, transform 0.1s ease-out; /* Плавный возврат */
+            transform-style: preserve-3d;
+        }
+        .teacher-card:hover {
+            border-color: rgba(138,180,248,0.4);
+        }
+        .teacher-avatar {
+            width: 60px;
+            height: 60px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8ab4f8, #4a6fa5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #0a0e17;
+            transform: translateZ(20px); /* Выталкиваем аватар вперед в 3D */
+        }
+        .teacher-info {
+            transform: translateZ(10px); /* Текст тоже немного вперед */
+        }
+        .teacher-info h4 {
+            font-size: 1.1rem;
+            font-weight: 500;
+            margin-bottom: 3px;
+        }
+        .teacher-info .subject {
+            font-size: 0.8rem;
+            color: #8ab4f8;
+            margin-bottom: 8px;
+            letter-spacing: 0.05em;
+        }
+        .teacher-info .desc {
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.5);
+            font-weight: 300;
+        }
+
+        /* --- Статистика --- */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 30px;
+        }
+        .stat-item {
+            text-align: center;
+            padding: 30px 15px;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 4px;
+            background: rgba(255,255,255,0.02);
+            transition: background 0.3s;
+        }
+        .stat-item:hover {
+            background: rgba(138,180,248,0.05);
+        }
+        .stat-item .number {
+            font-size: 2.8rem;
+            font-weight: 300;
+            color: #8ab4f8;
+            line-height: 1;
+        }
+        .stat-item .label {
+            font-size: 0.75rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.4);
+            margin-top: 10px;
+        }
+
+        /* --- Блок с цитатой --- */
+        .quote-block {
+            text-align: center;
+            padding: 80px 0;
+        }
+        .quote-block blockquote {
+            font-size: clamp(1.4rem, 3vw, 2rem);
+            font-weight: 300;
+            font-style: italic;
+            color: rgba(255,255,255,0.8);
+            max-width: 800px;
+            margin: 0 auto 20px;
+            line-height: 1.5;
+        }
+        .quote-block cite {
+            font-size: 0.85rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #8ab4f8;
+            font-style: normal;
+        }
+
+        /* Подвал */
+        footer {
+            padding: 40px 0;
+            font-size: 0.75rem;
+            color: rgba(255,255,255,0.3);
+            border-top: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        /* Адаптивность */
+        @media (max-width: 768px) {
+            .content { padding: 0 20px; }
+            .nav-links { display: none; }
+            .hero h1 { font-size: 2.5rem; }
+            .hero { height: 70vh; }
+            section.block { padding: 60px 0; }
+            .teacher-card { flex-direction: column; text-align: center; align-items: center; }
+            .teacher-card:hover { transform: none; } /* Отключаем 3D на мобильных */
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Контейнер для 3D-фона -->
+    <div id="canvas-container"></div>
+
+    <!-- Контент страницы -->
+    <div class="content">
+        <nav>
+            <!-- Логотип обновлен -->
+            <div class="logo">ГИМНАЗИЯ · НУР</div>
+            <div class="nav-links">
+                <a href="#about">О школе</a>
+                <a href="#honor">Доска почёта</a>
+                <a href="#teachers">Учителя</a>
+                <a href="#contacts">Контакты</a>
+            </div>
+        </nav>
+
+        <section class="hero" id="about">
+            <h1>Муниципальное<br>бюджетное учреждение<br><span>Гимназия</span></h1>
+            <p>Город Новый Уренгой · Ямало-Ненецкий автономный округ. Образование, развитие и традиции в самом сердце Севера.</p>
+        </section>
+    </div> <!-- Закрываем content для бегущей строки на всю ширину -->
+
+    <!-- Бегущая строка -->
+    <div class="marquee-container">
+        <div class="marquee-content">
+            <!-- Дублируем текст для бесшовной анимации -->
+            <span>Знание — сила</span>
+            <span>Традиции Севера</span>
+            <span>Будущее начинается здесь</span>
+            <span>Знание — сила</span>
+            <span>Традиции Севера</span>
+            <span>Будущее начинается здесь</span>
+        </div>
+    </div>
+
+    <div class="content"> <!-- Снова открываем контейнер -->
+        <!-- Статистика -->
+        <section class="block" style="border-top: none;">
+            <div class="section-title">Гимназия в цифрах<span>Наша гордость</span></div>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <div class="number">52</div>
+                    <div class="label">Года истории</div>
+                </div>
+                <div class="stat-item">
+                    <div class="number">1 240</div>
+                    <div class="label">Учащихся</div>
+                </div>
+                <div class="stat-item">
+                    <div class="number">78</div>
+                    <div class="label">Педагогов</div>
+                </div>
+                <div class="stat-item">
+                    <div class="number">36</div>
+                    <div class="label">Кружков и секций</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Доска почёта учеников -->
+        <section class="block" id="honor">
+            <div class="section-title">Доска почёта<span>Ученики года · 2025</span></div>
+            <div class="honor-grid">
+                <div class="honor-card">
+                    <div class="rank">I место · Олимпиады</div>
+                    <h4>Анна Соколова</h4>
+                    <div class="class">11 «А» класс</div>
+                    <div class="achievement">Победитель регионального этапа ВсОШ по литературе. Средний балл — 5,0.</div>
+                </div>
+                <div class="honor-card">
+                    <div class="rank">II место · Наука</div>
+                    <h4>Дмитрий Орлов</h4>
+                    <div class="class">10 «Б» класс</div>
+                    <div class="achievement">Призёр всероссийской конференции «Шаг в будущее» с проектом по экологии Арктики.</div>
+                </div>
+                <div class="honor-card">
+                    <div class="rank">III место · Спорт</div>
+                    <h4>Мария Лебедева</h4>
+                    <div class="class">9 «В» класс</div>
+                    <div class="achievement">Чемпионка ЯНАО по лыжным гонкам среди юниоров. Кандидат в мастера спорта.</div>
+                </div>
+                <div class="honor-card">
+                    <div class="rank">Творчество</div>
+                    <h4>Иван Петров</h4>
+                    <div class="class">8 «А» класс</div>
+                    <div class="achievement">Лауреат окружного конкурса «Северная звезда» в номинации «Фортепиано».</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Доска почёта учителей -->
+        <section class="block" id="teachers">
+            <div class="section-title">Доска почёта учителей<span>Педагоги года · 2025</span></div>
+            <div class="teachers-grid">
+                <div class="teacher-card tilt">
+                    <div class="teacher-avatar">ЕС</div>
+                    <div class="teacher-info">
+                        <h4>Елена Сергеева</h4>
+                        <div class="subject">Русский язык и литература</div>
+                        <div class="desc">Учитель высшей категории, стаж 24 года. Подготовила 18 победителей олимпиад.</div>
+                    </div>
+                </div>
+                <div class="teacher-card tilt">
+                    <div class="teacher-avatar">АК</div>
+                    <div class="teacher-info">
+                        <h4>Андрей Ковалёв</h4>
+                        <div class="subject">Физика и астрономия</div>
+                        <div class="desc">Руководитель научного общества учащихся. Автор методики «Физика Севера».</div>
+                    </div>
+                </div>
+                <div class="teacher-card tilt">
+                    <div class="teacher-avatar">ОМ</div>
+                    <div class="teacher-info">
+                        <h4>Ольга Морозова</h4>
+                        <div class="subject">Английский язык</div>
+                        <div class="desc">Почётный работник образования РФ. Организатор международных обменов.</div>
+                    </div>
+                </div>
+                <div class="teacher-card tilt">
+                    <div class="teacher-avatar">СН</div>
+                    <div class="teacher-info">
+                        <h4>Сергей Николаев</h4>
+                        <div class="subject">История и обществознание</div>
+                        <div class="desc">Кандидат исторических наук. Наставник школьного музея «Память Севера».</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Цитата -->
+        <section class="quote-block">
+            <blockquote>«Образование — это не подготовка к жизни, это сама жизнь, в которой каждый день открывает новое»</blockquote>
+            <cite>— Педагогический коллектив гимназии</cite>
+        </section>
+
+        <!-- Контакты -->
+        <section class="block" id="contacts">
+            <div class="section-title">Контакты<span>Мы всегда на связи</span></div>
+            <div class="info-grid">
+                <div class="info-card">
+                    <h3>Адрес</h3>
+                    <p>мкр. Юбилейный, д. 6, корп. 1</p>
+                    <small>629303, г. Новый Уренгой</small>
+                </div>
+                <div class="info-card">
+                    <h3>Телефон</h3>
+                    <p>8 (3494) 22-88-08</p>
+                    <small>Приёмная · Пн–Пт 09:00–17:00</small>
+                </div>
+                <div class="info-card">
+                    <h3>Электронная почта</h3>
+                    <p>gimnaziya@nur.yanao.ru</p>
+                    <small>Официальный сайт: gimn-nur.ru</small>
+                </div>
+                <div class="info-card">
+                    <h3>Режим работы</h3>
+                    <p>Пн–Пт: 08:00 – 19:00</p>
+                    <small>Сб: по расписанию мероприятий</small>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            <span>© 2025 МБОУ Гимназия · Новый Уренгой</span>
+            <span>Дизайн-концепт · Минимализм 3D</span>
+        </footer>
+    </div>
+
+    <!-- Подключение Three.js -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // 1. Инициализация сцены, камеры и рендерера
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0e17);
+        scene.fog = new THREE.FogExp2(0x0a0e17, 0.002);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 30;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        // 2. Каркасная сфера
+        const geometrySphere = new THREE.IcosahedronGeometry(8, 1);
+        const materialSphere = new THREE.MeshBasicMaterial({
+            color: 0x8ab4f8,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.15
+        });
+        const sphere = new THREE.Mesh(geometrySphere, materialSphere);
+        sphere.position.x = 8;
+        sphere.position.y = -2;
+        scene.add(sphere);
+
+        // 3. Частицы
+        const particlesGeometry = new THREE.BufferGeometry();
+        const particlesCount = 800;
+        const posArray = new Float32Array(particlesCount * 3);
+
+        for (let i = 0; i < particlesCount * 3; i++) {
+            posArray[i] = (Math.random() - 0.5) * 100;
+        }
+
+        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMaterial = new THREE.PointsMaterial({
+            size: 0.15,
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.4,
+            sizeAttenuation: true
+        });
+
+        const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+        scene.add(particlesMesh);
+
+        // 4. Кольцо
+        const ringGeometry = new THREE.TorusGeometry(4, 0.02, 16, 100);
+        const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x8ab4f8, transparent: true, opacity: 0.2 });
+        const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+        ring.position.x = -10;
+        ring.position.y = 5;
+        ring.rotation.x = Math.PI / 2;
+        ring.rotation.y = 0.5;
+        scene.add(ring);
+
+        // 5. Параллакс мыши для 3D-фона
+        let mouseX = 0;
+        let mouseY = 0;
+        let targetX = 0;
+        let targetY = 0;
+
+        const windowHalfX = window.innerWidth / 2;
+        const windowHalfY = window.innerHeight / 2;
+
+        document.addEventListener('mousemove', (event) => {
+            mouseX = (event.clientX - windowHalfX) * 0.001;
+            mouseY = (event.clientY - windowHalfY) * 0.001;
+        });
+
+        // 6. Анимация фона
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const elapsedTime = clock.getElapsedTime();
+
+            sphere.rotation.x += 0.0005;
+            sphere.rotation.y += 0.001;
+
+            particlesMesh.rotation.y = elapsedTime * 0.02;
+            particlesMesh.rotation.x = elapsedTime * 0.01;
+
+            ring.rotation.z += 0.002;
+
+            targetX = mouseX * 2;
+            targetY = mouseY * 2;
+
+            camera.position.x += (targetX - camera.position.x) * 0.05;
+            camera.position.y += (-targetY - camera.position.y) * 0.05;
+            camera.lookAt(scene.position);
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // 7. Адаптация фона
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ==========================================
+        // 8. ЭФФЕКТ 3D-НАКЛОНА ДЛЯ КАРТОЧЕК УЧИТЕЛЕЙ
+        // ==========================================
+        const tiltCards = document.querySelectorAll('.tilt');
+
+        tiltCards.forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left; // Позиция X внутри карточки
+                const y = e.clientY - rect.top;  // Позиция Y внутри карточки
+                
+                // Вычисляем центр карточки
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+                
+                // Вычисляем угол наклона (максимум 10 градусов)
+                const rotateX = ((y - centerY) / centerY) * -10;
+                const rotateY = ((x - centerX) / centerX) * 10;
+
+                card.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+            });
+
+            // Возврат в исходное положение
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = `perspective(1000px) rotateX(0) rotateY(0) scale3d(1, 1, 1)`;
+                // Добавляем плавность при возврате
+                card.style.transition = 'transform 0.5s ease, border-color 0.4s';
+            });
+
+            // Убираем transition при движении, чтобы не было задержки
+            card.addEventListener('mouseenter', () => {
+                card.style.transition = 'transform 0.1s ease, border-color 0.4s';
+            });
+        });
+    </script>
+</body>
+</html>
